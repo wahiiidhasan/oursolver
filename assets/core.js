@@ -118,6 +118,127 @@ export const SVG_PRESETS = {
  'hd-1920x1080': { w: 1920, h: 1080, label: 'Full HD Banner (1920 × 1080 px)' }
 };
 
+export const FAVICON_SIZES = [
+ { size: 16, base: 'favicon-16x16', group: 'Browser', label: 'Browser Tab Mini' },
+ { size: 32, base: 'favicon-32x32', group: 'Browser', label: 'Browser Tab Standard' },
+ { size: 48, base: 'favicon-48x48', group: 'Browser', label: 'Windows Site Icon' },
+ { size: 64, base: 'favicon-64x64', group: 'Browser', label: 'High-DPI Tab Icon' },
+ { size: 120, base: 'apple-touch-icon-120x120', group: 'Apple', label: 'iPhone Retina' },
+ { size: 144, base: 'mstile-144x144', group: 'Windows', label: 'Windows Tile' },
+ { size: 152, base: 'apple-touch-icon-152x152', group: 'Apple', label: 'iPad Retina' },
+ { size: 167, base: 'apple-touch-icon-167x167', group: 'Apple', label: 'iPad Pro' },
+ { size: 180, base: 'apple-touch-icon-180x180', group: 'Apple', label: 'Apple Touch Icon' },
+ { size: 192, base: 'android-chrome-192x192', group: 'Android / PWA', label: 'Android Home Screen' },
+ { size: 256, base: 'favicon-256x256', group: 'Desktop', label: 'Desktop High-Res' },
+ { size: 512, base: 'android-chrome-512x512', group: 'Android / PWA', label: 'PWA Splash / Store' }
+];
+
+export function faviconFileName(size, ext) {
+ const hit = FAVICON_SIZES.find(item => item.size === size);
+ const base = hit ? hit.base : `favicon-${size}x${size}`;
+ return `${base}.${ext}`;
+}
+
+export function buildFaviconHtml({ sizes = [], formats = [], hasSvg = false } = {}) {
+ const lines = ['<!-- Favicons generated locally with OurSolver -->'];
+ if (formats.includes('ico')) {
+  lines.push('<link rel="icon" href="/ico/favicon.ico" sizes="any">');
+ }
+ if (formats.includes('svg') && hasSvg) {
+  lines.push('<link rel="icon" href="/svg/favicon.svg" type="image/svg+xml">');
+ }
+ if (formats.includes('png')) {
+  for (const s of [16, 32, 48, 64]) {
+   if (sizes.includes(s)) {
+    lines.push(`<link rel="icon" type="image/png" sizes="${s}x${s}" href="/png/${faviconFileName(s, 'png')}">`);
+   }
+  }
+  if (sizes.includes(180)) {
+   lines.push('<link rel="apple-touch-icon" sizes="180x180" href="/png/apple-touch-icon-180x180.png">');
+  }
+  if (sizes.includes(192) || sizes.includes(512)) {
+   lines.push('<link rel="manifest" href="/site.webmanifest">');
+  }
+ }
+ return lines.join('\n');
+}
+
+export function buildWebManifest({ sizes = [], hasPng = true, bgColor = '#ffffff' } = {}) {
+ const icons = [];
+ if (hasPng) {
+  for (const s of sizes) {
+   if (s === 192 || s === 512 || s === 144 || s === 256) {
+    icons.push({
+     src: `/png/${faviconFileName(s, 'png')}`,
+     sizes: `${s}x${s}`,
+     type: 'image/png'
+    });
+   }
+  }
+ }
+ const theme = bgColor && bgColor !== 'transparent' ? bgColor : '#ffffff';
+ return JSON.stringify({
+  name: 'My Website',
+  short_name: 'My Site',
+  icons,
+  theme_color: theme,
+  background_color: theme,
+  display: 'standalone'
+ }, null, 2);
+}
+
+// Builds a standard multi-resolution Windows/Browser .ico file embedding PNG frames.
+export function createIco(frames) {
+ if (!Array.isArray(frames) || !frames.length) throw Error('At least one PNG frame is required to build an ICO file.');
+ const valid = frames
+  .filter(f => Number.isFinite(f.size) && f.size >= 1 && f.size <= 256 && f.data)
+  .map(f => ({
+   size: Math.round(f.size),
+   data: f.data instanceof Uint8Array ? f.data : new Uint8Array(f.data)
+  }));
+ if (!valid.length) throw Error('ICO frames must be between 1 and 256 pixels.');
+
+ const headerSize = 6 + valid.length * 16;
+ const totalSize = headerSize + valid.reduce((sum, f) => sum + f.data.length, 0);
+ const out = new Uint8Array(totalSize);
+ const view = new DataView(out.buffer);
+
+ // ICONDIR
+ view.setUint16(0, 0, true); // reserved
+ view.setUint16(2, 1, true); // type = 1 (ICO)
+ view.setUint16(4, valid.length, true);
+
+ let dataOffset = headerSize;
+ valid.forEach((f, idx) => {
+  const entryOffset = 6 + idx * 16;
+  const dimByte = f.size >= 256 ? 0 : f.size;
+  out[entryOffset] = dimByte;
+  out[entryOffset + 1] = dimByte;
+  out[entryOffset + 2] = 0; // color palette count
+  out[entryOffset + 3] = 0; // reserved
+  view.setUint16(entryOffset + 4, 1, true); // color planes
+  view.setUint16(entryOffset + 6, 32, true); // bits per pixel
+  view.setUint32(entryOffset + 8, f.data.length, true); // image size
+  view.setUint32(entryOffset + 12, dataOffset, true); // offset
+  out.set(f.data, dataOffset);
+  dataOffset += f.data.length;
+ });
+
+ return out;
+}
+
+// CSP-safe Data URL to Blob decoder (avoids fetch() under strict connect-src 'none').
+export function dataUrlToBlob(dataUrl, fallbackType = 'application/octet-stream') {
+ const parts = String(dataUrl || '').split(',');
+ if (parts.length < 2) throw Error('Invalid transfer data.');
+ const mimeMatch = parts[0].match(/data:([^;]+);base64/i);
+ const mime = mimeMatch ? mimeMatch[1] : fallbackType;
+ const bin = atob(parts[1]);
+ const arr = new Uint8Array(bin.length);
+ for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+ return new Blob([arr], { type: mime });
+}
+
 function parseSvgLength(raw) {
  if (!raw) return 0;
  const m = String(raw).trim().match(/^([+-]?(?:\d+\.?\d*|\.\d+))\s*(px|pt|pc|in|cm|mm|em|rem|%)?$/i);
@@ -294,18 +415,32 @@ function crc32(bytesArr) {
  return (c ^ 0xFFFFFFFF) >>> 0;
 }
 
+function sanitizeZipPath(rawName, allowFolders = false) {
+ const normalized = String(rawName || 'image.png').replace(/\\+/g, '/');
+ if (!allowFolders) return normalized.replace(/\/+/g, '-');
+ const segments = normalized
+  .split('/')
+  .map(s => s.trim())
+  .filter(s => s && s !== '.' && s !== '..');
+ return segments.length ? segments.join('/') : 'image.png';
+}
+
 // Packs an array of { name, data: Uint8Array } into a standard PKZIP Uint8Array archive.
-export function createZip(entries) {
+// Set { allowFolders: true } to preserve nested folder paths like "png/favicon-16x16.png".
+export function createZip(entries, { allowFolders = false } = {}) {
  if (!Array.isArray(entries) || !entries.length) throw Error('At least one file is required to create a ZIP archive.');
  const encoder = new TextEncoder();
  const usedNames = new Set();
  const prepared = entries.map(entry => {
-  const rawName = String(entry.name || 'image.png').replace(/[\\/]+/g, '-');
+  const rawName = sanitizeZipPath(entry.name, allowFolders);
   let uniqueName = rawName;
   let counter = 2;
   while (usedNames.has(uniqueName.toLowerCase())) {
-   const dot = rawName.lastIndexOf('.');
-   uniqueName = dot > 0 ? `${rawName.slice(0, dot)}-${counter}${rawName.slice(dot)}` : `${rawName}-${counter}`;
+   const slash = rawName.lastIndexOf('/');
+   const dir = slash >= 0 ? rawName.slice(0, slash + 1) : '';
+   const file = slash >= 0 ? rawName.slice(slash + 1) : rawName;
+   const dot = file.lastIndexOf('.');
+   uniqueName = dot > 0 ? `${dir}${file.slice(0, dot)}-${counter}${file.slice(dot)}` : `${dir}${file}-${counter}`;
    counter++;
   }
   usedNames.add(uniqueName.toLowerCase());
@@ -326,9 +461,10 @@ export function createZip(entries) {
  const out = new Uint8Array(totalSize);
  const view = new DataView(out.buffer);
 
- // Fixed valid DOS timestamp (2026-11-04 12:00:00)
- const dosTime = (12 << 11) | (0 << 5) | 0;
- const dosDate = ((2026 - 1980) << 9) | (11 << 5) | 4;
+ const now = new Date();
+ const year = Math.max(1980, now.getFullYear());
+ const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+ const dosDate = ((year - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
 
  let localOffset = 0;
  let centralOffset = localSize;

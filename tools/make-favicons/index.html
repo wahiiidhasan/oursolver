@@ -1,0 +1,145 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Make Favicons Online — Free Multi-Size ICO, PNG &amp; SVG Generator | OurSolver</title><meta name="description" content="Generate every favicon size (16×16, 32×32, 48×48, 180×180, 192×192, 512×512) from SVG or PNG in PNG, ICO, SVG, JPG, or WebP—sorted into clean folders in one local ZIP."><meta name="robots" content="index,follow"><link rel="canonical" href="https://oursolver.com/tools/make-favicons/"><meta name="theme-color" content="#14362e"><meta property="og:type" content="website"><meta property="og:title" content="Make Favicons Online — Free Multi-Size ICO, PNG &amp; SVG Generator | OurSolver"><meta property="og:description" content="Convert any SVG, PNG, JPG, or WebP icon into every favicon size and format, sorted into clean folders with ready-to-paste HTML tags. 100% local in your browser."><meta property="og:url" content="https://oursolver.com/tools/make-favicons/"><meta property="og:image" content="https://oursolver.com/assets/social.jpg"><meta property="og:site_name" content="OurSolver"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="../../assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="../../assets/style.css?v=20261126"><script type="application/ld+json">[{"@context":"https://schema.org","@type":"Organization","name":"OurSolver","url":"https://oursolver.com","logo":"https://oursolver.com/assets/logo.svg"},{"@context":"https://schema.org","@type":"WebApplication","name":"Make Favicons","description":"Generate multi-size favicons (16×16, 32×32, 48×48, 180×180, 192×192, 512×512) in PNG, ICO, SVG, JPG, and WebP sorted into folders locally in your browser.","url":"https://oursolver.com/tools/make-favicons/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any modern browser","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://oursolver.com/"},{"@type":"ListItem","position":2,"name":"Tools","item":"https://oursolver.com/tools/"},{"@type":"ListItem","position":3,"name":"Make Favicons","item":"https://oursolver.com/tools/make-favicons/"}]}]</script><script type="module" src="../../assets/app.js?v=20261126"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav"><a class="brand" href="../../" aria-label="OurSolver home"><img src="../../assets/logo.svg" width="38" height="38" alt="">OurSolver<span style="color:var(--orange)">.</span></a><nav class="nav-links" aria-label="Main navigation"><a class="nav-cta" href="../../tools/">All tools <span>↗</span></a><a href="../../blog/">Guides</a><a class="about-link" href="../../about/">About</a><span class="pill">No uploads · 100% local</span></nav></div></header><main id="main">
+<div class="wrap">
+  <div class="breadcrumb"><a href="../../">Home</a> / <a href="../../tools/">Tools</a> / Make Favicons</div>
+  <div class="page-intro">
+    <span class="eyebrow">Image TOOL · 100% LOCAL · FREE</span>
+    <h1>Make Favicons</h1>
+    <p class="lead">Turn any SVG, PNG, JPG, or WebP logo into a complete favicon kit. Pick the exact sizes and formats you want (PNG, multi-size ICO, SVG, JPG, WebP) and download everything cleanly sorted in folders.</p>
+  </div>
+  <div class="tool-layout">
+    <form class="workbench" data-tool="make-favicons">
+      <noscript><p class="notice">Enable JavaScript to process files. No files are uploaded.</p></noscript>
+      <div class="drop" id="drop">
+        <span class="icon" style="margin:auto" aria-hidden="true">✦</span>
+        <strong>Drop your SVG or PNG icon here</strong>
+        <p class="micro">or choose from your device (or paste with Ctrl+V)</p>
+        <label class="button file-button">Choose icon file
+          <input id="files" aria-label="Choose icon file" type="file" accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp">
+        </label>
+        <p class="micro">SVG, PNG, JPG, or WebP · Square 512×512+ or SVG recommended · 100% local</p>
+      </div>
+      <ul class="file-list" id="file-list" aria-label="Selected files"></ul>
+
+      <div class="live-preview-stage" id="live-stage" hidden>
+        <div class="live-stage-header">
+          <div class="live-badge"><span class="live-dot"></span> Live Favicon Preview</div>
+          <span class="live-dims" id="live-dims">—</span>
+        </div>
+        <div class="live-canvas-wrap" id="live-canvas-wrap">
+          <canvas id="live-canvas"></canvas>
+        </div>
+        <div class="fav-mockups">
+          <div class="fav-tab-mock light">
+            <img class="fav-mock-icon" alt="" src="">
+            <span>Your Website — Light Tab</span>
+          </div>
+          <div class="fav-tab-mock dark">
+            <img class="fav-mock-icon" alt="" src="">
+            <span>Your Website — Dark Tab</span>
+          </div>
+          <div class="fav-mobile-mock">
+            <img class="fav-mock-icon" alt="" src="">
+            <span>Home Screen</span>
+          </div>
+        </div>
+        <div class="live-hint" id="live-hint">Live preview updates instantly as you adjust settings</div>
+      </div>
+
+      <div class="fields">
+        <div class="field wide">
+          <div class="field-header"><span>Quick Size Bundles</span></div>
+          <div class="btn-group" id="fav-quick-presets">
+            <button type="button" data-bundle="essential" class="active">Essential Web Pack (6)</button>
+            <button type="button" data-bundle="browser">Browser Only (16–64)</button>
+            <button type="button" data-bundle="all">All 12 Sizes</button>
+            <button type="button" data-bundle="none">Clear Selection</button>
+          </div>
+        </div>
+
+        <div class="field wide">
+          <span>Select Favicon Sizes (px)</span>
+          <div class="fav-size-grid">
+            <label class="fav-check"><input type="checkbox" name="fav-size" value="16" checked><span class="fav-check-text"><strong>16 × 16</strong><span>Browser Tab Mini</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-size" value="32" checked><span class="fav-check-text"><strong>32 × 32</strong><span>Browser Tab Standard</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-size" value="48" checked><span class="fav-check-text"><strong>48 × 48</strong><span>Windows / Shortcut</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-size" value="64"><span class="fav-check-text"><strong>64 × 64</strong><span>High-DPI Tab</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-size" value="120"><span class="fav-check-text"><strong>120 × 120</strong><span>iPhone Retina</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-size" value="144"><span class="fav-check-text"><strong>144 × 144</strong><span>Windows Tile</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-size" value="152"><span class="fav-check-text"><strong>152 × 152</strong><span>iPad Retina</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-size" value="167"><span class="fav-check-text"><strong>167 × 167</strong><span>iPad Pro</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-size" value="180" checked><span class="fav-check-text"><strong>180 × 180</strong><span>Apple Touch Icon</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-size" value="192" checked><span class="fav-check-text"><strong>192 × 192</strong><span>Android / PWA</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-size" value="256"><span class="fav-check-text"><strong>256 × 256</strong><span>Desktop High-Res</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-size" value="512" checked><span class="fav-check-text"><strong>512 × 512</strong><span>PWA Splash / Store</span></span></label>
+          </div>
+        </div>
+
+        <label class="field wide">Optional Extra Custom Size (px, 8–2048)
+          <input id="fav-custom-size" type="number" min="8" max="2048" placeholder="e.g. 96 or 128 (leave blank if not needed)">
+        </label>
+
+        <div class="field wide">
+          <span>Output Formats (Sorted into Folders inside ZIP)</span>
+          <div class="fav-format-grid">
+            <label class="fav-check"><input type="checkbox" name="fav-format" value="png" checked><span class="fav-check-text"><strong>PNG (png/)</strong><span>Lossless, transparent</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-format" value="ico" checked><span class="fav-check-text"><strong>ICO (ico/)</strong><span>Multi-size favicon.ico</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-format" value="svg" id="fav-fmt-svg"><span class="fav-check-text"><strong>SVG (svg/)</strong><span id="fav-svg-note">Upload an SVG source to export SVG</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-format" value="webp"><span class="fav-check-text"><strong>WebP (webp/)</strong><span>Compact modern raster</span></span></label>
+            <label class="fav-check"><input type="checkbox" name="fav-format" value="jpg"><span class="fav-check-text"><strong>JPG (jpg/)</strong><span>Solid background fill</span></span></label>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <label class="field">Background Fill
+            <select id="fav-bg">
+              <option value="transparent" selected>Transparent (PNG / ICO / WebP)</option>
+              <option value="#ffffff">Clean White (#FFFFFF)</option>
+              <option value="#000000">Solid Black (#000000)</option>
+              <option value="#14362e">Deep Forest (#14362E)</option>
+              <option value="custom">Custom Color…</option>
+            </select>
+          </label>
+          <label class="field" id="fav-bg-color-wrap" hidden>Pick Custom Background
+            <input id="fav-bg-color" type="color" value="#14362e">
+          </label>
+        </div>
+
+        <label class="field"><div class="field-header"><span>Inner Padding</span><span id="pad-value" class="field-val">0%</span></div><input id="pad" type="range" min="0" max="30" step="2" value="0"><span class="micro">Add breathing room inside the icon bounds.</span></label>
+        <label class="field"><div class="field-header"><span>Corner Radius</span><span id="radius-value" class="field-val">0%</span></div><input id="radius" type="range" min="0" max="100" step="5" value="0"><span class="micro">0% square, 35% squircle, 100% circle.</span></label>
+
+        <label class="field wide"><div class="field-header"><span>JPG / WebP Quality</span><span id="quality-value" class="field-val">92%</span></div><input id="quality" type="range" min="50" max="100" value="92"><span class="micro">Applies to JPG and WebP folders. PNG and ICO are always lossless.</span></label>
+      </div>
+
+      <div class="actions">
+        <button class="button" id="run" type="submit" disabled>Generate Favicon Kit ↗</button>
+        <button class="button secondary" id="clear" type="button">Clear file</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite">Choose an SVG or PNG icon to get started.</p>
+      <div id="results"></div>
+    </form>
+
+    <aside class="aside">
+      <h2>How it works</h2>
+      <ol>
+        <li>Drop or paste your SVG, PNG, JPG, or WebP logo.</li>
+        <li>Pick the sizes and formats you need, and inspect the live light/dark browser tab preview.</li>
+        <li>Download one neatly organized ZIP sorted into <code>ico/</code>, <code>png/</code>, <code>svg/</code>, <code>jpg/</code>, and <code>webp/</code> folders—plus <code>site.webmanifest</code> and copyable HTML tags.</li>
+      </ol>
+      <div class="note"><strong>100% Local Processing</strong><br>Even the multi-size <code>favicon.ico</code> binary and ZIP archive are built directly in your browser. Zero uploads.</div>
+    </aside>
+  </div>
+
+  <section class="prose">
+    <h2>Good to know</h2>
+    <p>Modern websites need more than a single 16×16 icon: browsers use <code>favicon.ico</code> and <code>32×32</code> PNGs, iOS home screens look for <code>180×180</code> Apple Touch Icons, and Android/PWA manifests expect <code>192×192</code> and <code>512×512</code> icons. Starting from an SVG vector or a crisp 512×512+ PNG gives you sharp edges at every resolution.</p>
+    <details>
+      <summary>What is inside the downloaded ZIP?</summary>
+      <p>Every selected format gets its own folder (<code>ico/</code>, <code>png/</code>, <code>svg/</code>, <code>webp/</code>, <code>jpg/</code>) with standard web filenames, alongside a ready-to-use <code>site.webmanifest</code> and <code>favicon-html-tags.txt</code>.</p>
+    </details>
+    <details>
+      <summary>Does OurSolver upload my logo?</summary>
+      <p>No. Everything runs locally in your browser using HTML5 Canvas and pure JavaScript binary builders. Nothing leaves your device.</p>
+    </details>
+  </section>
+</div>
+</main><footer class="site-footer"><div class="wrap"><div class="footer-top"><div><a class="brand" href="../../"><img src="../../assets/logo.svg" alt="" width="38" height="38">OurSolver.</a><p class="micro">All-in-one browser tools. 100% local.</p><a class="footer-email" href="mailto:support@oursolver.com">support@oursolver.com <span aria-hidden="true">↗</span></a></div><nav class="footer-links" aria-label="Footer"><a href="../../tools/">Tools</a><a href="../../blog/">Guides</a><a href="../../about/">About</a><a href="../../privacy/">Privacy</a><a href="../../terms/">Terms</a><a href="../../help/">Help</a></nav></div><p class="footer-note">© 2026 OurSolver · Your files are processed in your browser. No file uploads, accounts or subscriptions.</p></div><a class="footer-wordmark" href="../../" aria-label="OurSolver home"><svg viewBox="0 0 1000 200" role="presentation" aria-hidden="true" focusable="false"><text x="500" y="164" text-anchor="middle" textLength="980" lengthAdjust="spacingAndGlyphs">oursolver</text></svg></a></footer></body></html>

@@ -7,14 +7,40 @@ import {
   bytes,
   acceptFiles,
   SVG_PRESETS,
+  FAVICON_SIZES,
+  faviconFileName,
+  buildFaviconHtml,
+  buildWebManifest,
+  createIco,
+  dataUrlToBlob,
   parseSvgInfo,
   resolveSvgDimensions,
   prepareSvgForRender,
   createZip
-} from './core.js?v=24f011c1';
+} from './core.js?v=20261126';
 
 const $ = s => document.querySelector(s);
 const search = $('#tool-search');
+
+// Lightweight scroll-reveal animation (gracefully visible if reduced-motion or no JS)
+(() => {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const targets = document.querySelectorAll('.tool-card, .guide-card, .dark, .trust, .workbench, .aside');
+  if (!targets.length || !('IntersectionObserver' in window)) return;
+  document.documentElement.classList.add('js-anim');
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('in-view');
+        io.unobserve(entry.target);
+      }
+    });
+  }, { rootMargin: '0px 0px -30px 0px', threshold: 0.05 });
+  targets.forEach((el, idx) => {
+    el.style.setProperty('--stagger', `${Math.min(idx % 6, 5) * 45}ms`);
+    io.observe(el);
+  });
+})();
 
 function filter() {
   const q = search?.value.toLowerCase().trim() || '';
@@ -63,6 +89,7 @@ if (root) {
   let flipHorizontal = false;
 
   const isSvgTool = tool === 'svg-converter';
+  const isFaviconTool = tool === 'make-favicons';
 
   const imageMode = [
     'resize-image',
@@ -73,6 +100,7 @@ if (root) {
     'square-image',
     'photo-for-forms',
     'svg-converter',
+    'make-favicons',
     'images-to-pdf'
   ].includes(tool);
 
@@ -97,6 +125,10 @@ if (root) {
   // Which file the live preview shows (batch tools). Falls back to the first file.
   let activeFile = null;
   const current = () => (activeFile && files.includes(activeFile)) ? activeFile : files[0];
+
+  function isSvgFile(f) {
+    return !!f && (/\.svg$/i.test(f.name) || f.type === 'image/svg+xml');
+  }
 
   function clearBatchBar() {
     if (batchZipUrl) {
@@ -266,6 +298,111 @@ if (root) {
     }
   }
 
+  // Helper: draw rounded-rect clip path on 2D canvas
+  function roundedRectPath(ctx, x, y, w, h, r) {
+    const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h - radius);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    ctx.lineTo(x + radius, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+  }
+
+  // Helper: render a single square favicon canvas from either SVG or raster bitmap
+  async function drawFaviconCanvas(sourceFile, size, { bg = 'transparent', padPct = 0, radiusPct = 0, forceOpaqueBg = false } = {}) {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    const radiusPx = (size / 2) * (Math.max(0, Math.min(100, radiusPct)) / 100);
+    if (radiusPx > 0) {
+      roundedRectPath(ctx, 0, 0, size, size, radiusPx);
+      ctx.clip();
+    }
+
+    const effectiveBg = bg === 'transparent' ? (forceOpaqueBg ? '#ffffff' : 'transparent') : bg;
+    if (effectiveBg !== 'transparent') {
+      ctx.fillStyle = effectiveBg;
+      ctx.fillRect(0, 0, size, size);
+    }
+
+    const safePad = Math.max(0, Math.min(0.35, padPct));
+    const usable = Math.max(1, size * (1 - safePad * 2));
+
+    if (isSvgFile(sourceFile)) {
+      const svgData = await getSvgData(sourceFile);
+      const scale = Math.min(usable / svgData.width, usable / svgData.height);
+      const drawW = Math.max(1, Math.round(svgData.width * scale));
+      const drawH = Math.max(1, Math.round(svgData.height * scale));
+      const x = Math.round((size - drawW) / 2);
+      const y = Math.round((size - drawH) / 2);
+      const prepared = prepareSvgForRender(svgData.text, drawW, drawH, 'xMidYMid meet');
+      const img = await loadSvgElement(prepared);
+      ctx.drawImage(img, x, y, drawW, drawH);
+    } else {
+      const bmp = await getBitmap(sourceFile);
+      const scale = Math.min(usable / bmp.width, usable / bmp.height);
+      const drawW = Math.max(1, Math.round(bmp.width * scale));
+      const drawH = Math.max(1, Math.round(bmp.height * scale));
+      const x = Math.round((size - drawW) / 2);
+      const y = Math.round((size - drawH) / 2);
+      ctx.drawImage(bmp, x, y, drawW, drawH);
+    }
+    return c;
+  }
+
+  function getFaviconBgValue() {
+    const mode = $('#fav-bg')?.value || 'transparent';
+    if (mode === 'custom') return $('#fav-bg-color')?.value || '#ffffff';
+    return mode;
+  }
+
+  function getSelectedFaviconSizes() {
+    const sizes = new Set();
+    document.querySelectorAll('input[name="fav-size"]:checked').forEach(cb => {
+      const n = Number(cb.value);
+      if (Number.isFinite(n) && n >= 8 && n <= 2048) sizes.add(Math.round(n));
+    });
+    const customVal = Number($('#fav-custom-size')?.value || 0);
+    if (Number.isFinite(customVal) && customVal >= 8 && customVal <= 2048) {
+      sizes.add(Math.round(customVal));
+    }
+    return [...sizes].sort((a, b) => a - b);
+  }
+
+  function getSelectedFaviconFormats() {
+    const fmts = [];
+    document.querySelectorAll('input[name="fav-format"]:checked').forEach(cb => {
+      if (!cb.disabled) fmts.push(cb.value);
+    });
+    return fmts;
+  }
+
+  function syncFaviconSvgCheckbox() {
+    if (!isFaviconTool) return;
+    const svgCb = $('#fav-fmt-svg');
+    const svgNote = $('#fav-svg-note');
+    if (!svgCb) return;
+    const hasSvg = isSvgFile(files[0]);
+    svgCb.disabled = !hasSvg;
+    if (!hasSvg) svgCb.checked = false;
+    else if (!svgCb.dataset.userTouched) svgCb.checked = true;
+    if (svgNote) {
+      svgNote.textContent = hasSvg
+        ? 'Included (sanitized vector favicon.svg)'
+        : 'Upload an SVG source to export SVG';
+    }
+  }
+
   const selection = document.createElement('div');
   selection.className = 'selection-summary';
   selection.hidden = true;
@@ -316,7 +453,33 @@ if (root) {
   async function renderLivePreview(ticket) {
     if (ticket !== previewTicket || !files.length || !liveCanvas) return;
     try {
-      if (tool === 'svg-converter') {
+      if (tool === 'make-favicons') {
+        const src = files[0];
+        const bg = getFaviconBgValue();
+        const padPct = Number($('#pad')?.value || 0) / 100;
+        const radiusPct = Number($('#radius')?.value || 0);
+        const sizes = getSelectedFaviconSizes();
+        const formats = getSelectedFaviconFormats();
+
+        const previewC = await drawFaviconCanvas(src, 256, { bg, padPct, radiusPct });
+        if (ticket !== previewTicket) return;
+
+        liveCanvas.width = 256;
+        liveCanvas.height = 256;
+        const ctx = liveCanvas.getContext('2d');
+        ctx.clearRect(0, 0, 256, 256);
+        ctx.drawImage(previewC, 0, 0);
+
+        // Update mock browser tab (light & dark) and mobile home screen icons
+        const dataUrl = previewC.toDataURL('image/png');
+        document.querySelectorAll('.fav-mock-icon').forEach(img => {
+          img.src = dataUrl;
+        });
+
+        const fmtSummary = formats.length ? formats.map(f => f.toUpperCase()).join(', ') : 'No format selected';
+        if (liveDims) liveDims.textContent = `${sizes.length} size${sizes.length === 1 ? '' : 's'} · ${fmtSummary}`;
+        if (liveHint) liveHint.textContent = `Padding: ${Math.round(padPct * 100)}% · Corners: ${radiusPct}% · Background: ${bg === 'transparent' ? 'Transparent' : bg.toUpperCase()}`;
+      } else if (tool === 'svg-converter') {
         const svgData = await getSvgData(current());
         if (ticket !== previewTicket) return;
         const presetVal = $('#svg-preset')?.value || 'custom';
@@ -475,7 +638,7 @@ if (root) {
         });
 
         if (liveDims) liveDims.textContent = `${totW} × ${totH} px · ${files.length} images (${match ? (dir === 'vertical' ? 'Uniform Width' : 'Uniform Height') : 'Original Sizes'})`;
-        if (liveHint) liveHint.textContent = `Direction: ${dir} · ${match ? 'Images scaled to match width' : 'Original dimensions'} · Gap: ${gap}px`;
+        if (liveHint) liveHint.textContent = `Direction: ${dir} · ${match ? (dir === 'vertical' ? 'Images scaled to match width' : 'Images scaled to match height') : 'Original dimensions'} · Gap: ${gap}px`;
       } else if (tool === 'photo-for-forms') {
         const bmp = await getBitmap(current());
         if (ticket !== previewTicket) return;
@@ -602,12 +765,12 @@ if (root) {
       }
       const badge = document.createElement('span');
       badge.className = 'file-type';
-      badge.textContent = isSvgTool ? 'SVG' : imageMode ? 'IMG' : 'PDF';
+      badge.textContent = isSvgFile(f) ? 'SVG' : imageMode ? 'IMG' : 'PDF';
       visual.append(badge);
 
       if (imageMode) {
         if (!previewUrls.has(f)) {
-          const blob = isSvgTool && f.type !== 'image/svg+xml' ? new Blob([f], { type: 'image/svg+xml' }) : f;
+          const blob = isSvgFile(f) && f.type !== 'image/svg+xml' ? new Blob([f], { type: 'image/svg+xml' }) : f;
           previewUrls.set(f, URL.createObjectURL(blob));
         }
         const img = document.createElement('img');
@@ -649,6 +812,7 @@ if (root) {
           else files.splice(i, 1);
           generation++;
           clearResults();
+          if (isFaviconTool) syncFaviconSvgCheckbox();
           render();
           message(files.length ? `${files.length} file${files.length === 1 ? '' : 's'} ready. Adjust settings and run.` : 'No files selected. Choose a file to start.');
           scheduleLivePreview();
@@ -720,9 +884,21 @@ if (root) {
       return;
     }
 
-    const valid = imageMode ? /\.(jpe?g|png|webp)$/i : /\.pdf$/i;
+    const valid = isFaviconTool
+      ? /\.(svg|png|jpe?g|webp)$/i
+      : imageMode
+        ? /\.(jpe?g|png|webp)$/i
+        : /\.pdf$/i;
+
     if (a.some(f => !valid.test(f.name))) {
-      message(imageMode ? 'Choose JPG, PNG, or WebP files.' : 'Choose PDF files.', true);
+      message(
+        isFaviconTool
+          ? 'Choose an SVG, PNG, JPG, or WebP icon file.'
+          : imageMode
+            ? 'Choose JPG, PNG, or WebP files.'
+            : 'Choose PDF files.',
+        true
+      );
       return;
     }
 
@@ -733,20 +909,19 @@ if (root) {
     }
 
     files = next;
+    if (isFaviconTool) syncFaviconSvgCheckbox();
     render();
     message(`${files.length} file${files.length === 1 ? '' : 's'} ready. Live preview updated.`);
 
-    // Auto-fill original dimensions if resizer
-    if (tool === 'resize-image' && files[0]) {
+    if (isFaviconTool && files[0] && isSvgFile(files[0])) {
       try {
-        const bmp = await getBitmap(files[0]);
+        const info = await getSvgData(files[0]);
         if (ticket === generation) {
-          $('#width').value = bmp.width;
-          $('#height').value = bmp.height;
-          message(`Loaded: ${bmp.width} × ${bmp.height} px. Live preview ready.`);
-          scheduleLivePreview();
+          message(`SVG icon loaded (native ${info.width} × ${info.height} px). Select sizes & formats, then generate your favicon kit.`);
         }
-      } catch (e) {}
+      } catch (e) {
+        if (ticket === generation) message(e.message || 'This file does not appear to be a valid SVG.', true);
+      }
     }
 
     if (tool === 'organize-pdf' && files[0]) {
@@ -774,7 +949,7 @@ if (root) {
     if (!items) return;
     const pasted = [];
     for (let i = 0; i < items.length; i++) {
-      if (isSvgTool && items[i].type === 'image/svg+xml') {
+      if ((isSvgTool || isFaviconTool) && items[i].type === 'image/svg+xml') {
         const f = items[i].getAsFile();
         if (f) {
           pasted.push(new File([f], `pasted-${Date.now()}.svg`, { type: 'image/svg+xml' }));
@@ -788,7 +963,7 @@ if (root) {
         }
       }
     }
-    if (!pasted.length && isSvgTool) {
+    if (!pasted.length && (isSvgTool || isFaviconTool)) {
       const text = e.clipboardData?.getData('text/plain')?.trim() || '';
       if (/<svg[\s>]/i.test(text)) {
         pasted.push(new File([text], `pasted-${Date.now()}.svg`, { type: 'image/svg+xml' }));
@@ -820,6 +995,7 @@ if (root) {
     rotateDegrees = 0;
     flipHorizontal = false;
     clearResults();
+    if (isFaviconTool) syncFaviconSvgCheckbox();
     render();
     if (liveStage) liveStage.hidden = true;
     message('Files cleared. Choose a file or paste from clipboard (Ctrl+V) to start.');
@@ -844,6 +1020,12 @@ if (root) {
     scheduleLivePreview();
   });
 
+  const radius = $('#radius');
+  radius?.addEventListener('input', () => {
+    $('#radius-value').textContent = `${radius.value}%`;
+    scheduleLivePreview();
+  });
+
   const angle = $('#angle');
   angle?.addEventListener('input', () => {
     $('#angle-value').textContent = `${angle.value}°`;
@@ -854,6 +1036,40 @@ if (root) {
   const fieldsContainer = $('.fields');
   fieldsContainer?.addEventListener('input', scheduleLivePreview);
   fieldsContainer?.addEventListener('change', scheduleLivePreview);
+
+  // Favicon Maker specific controls
+  if (isFaviconTool) {
+    const favBg = $('#fav-bg');
+    const favBgColorWrap = $('#fav-bg-color-wrap');
+    favBg?.addEventListener('change', () => {
+      if (favBgColorWrap) favBgColorWrap.hidden = favBg.value !== 'custom';
+      scheduleLivePreview();
+    });
+
+    $('#fav-fmt-svg')?.addEventListener('change', e => {
+      e.target.dataset.userTouched = '1';
+    });
+
+    const presets = {
+      essential: [16, 32, 48, 180, 192, 512],
+      browser: [16, 32, 48, 64],
+      all: FAVICON_SIZES.map(x => x.size),
+      none: []
+    };
+
+    document.querySelectorAll('#fav-quick-presets button[data-bundle]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const listSizes = presets[btn.dataset.bundle] || [];
+        document.querySelectorAll('input[name="fav-size"]').forEach(cb => {
+          cb.checked = listSizes.includes(Number(cb.value));
+        });
+        document.querySelectorAll('#fav-quick-presets button[data-bundle]').forEach(b => b.classList.toggle('active', b === btn));
+        scheduleLivePreview();
+      });
+    });
+
+    syncFaviconSvgCheckbox();
+  }
 
   // Crop & rotate live interaction buttons
   $('#btn-rot-left')?.addEventListener('click', () => {
@@ -1000,7 +1216,7 @@ if (root) {
     box.append(a);
 
     // Inter-tool handoff: "Send to another tool"
-    if (imageMode && tool !== 'images-to-pdf') {
+    if (imageMode && tool !== 'images-to-pdf' && !isFaviconTool) {
       const transfer = document.createElement('div');
       transfer.className = 'transfer-card';
       const tTitle = document.createElement('span');
@@ -1015,6 +1231,7 @@ if (root) {
         { slug: 'resize-image', name: 'Send to Resize ↗' },
         { slug: 'crop-rotate-image', name: 'Send to Crop & Rotate ↗' },
         { slug: 'square-image', name: 'Make Square ↗' },
+        { slug: 'make-favicons', name: 'Make Favicons ↗' },
         { slug: 'convert-image', name: 'Convert Format ↗' }
       ].filter(t => t.slug !== tool);
 
@@ -1034,7 +1251,7 @@ if (root) {
               }));
               window.location.href = `/tools/${t.slug}/`;
             } catch (err) {
-              window.location.href = `/tools/${t.slug}/`;
+              message('This file is too large for automatic browser handoff (>3.5 MB). Download it above and open it in the next tool.', true);
             }
           };
           reader.readAsDataURL(blob);
@@ -1048,17 +1265,16 @@ if (root) {
     results.append(box);
   }
 
-  // Check for incoming transferred file from previous tool
+  // Check for incoming transferred file from previous tool (CSP-safe base64 decode)
   try {
     const pending = sessionStorage.getItem('oursolver_transfer');
     if (pending && imageMode && tool !== 'images-to-pdf' && !isSvgTool) {
       const { data, name, type } = JSON.parse(pending);
       sessionStorage.removeItem('oursolver_transfer');
-      fetch(data).then(res => res.blob()).then(b => {
-        const transferredFile = new File([b], name, { type });
-        select([transferredFile]);
-        message('Image loaded from previous tool. Adjust settings and run!');
-      });
+      const b = dataUrlToBlob(data, type || 'image/png');
+      const transferredFile = new File([b], name, { type: b.type || type });
+      select([transferredFile]);
+      message('Image loaded from previous tool. Adjust settings and run!');
     }
   } catch (e) {
     sessionStorage.removeItem('oursolver_transfer');
@@ -1226,11 +1442,11 @@ if (root) {
           ctx.filter = 'blur(28px) brightness(0.85)';
           ctx.drawImage(img, 0, 0, w, h);
           ctx.restore();
-        } else if (bgStyle === 'white' || type === 'image/jpeg') {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, w, h);
         } else if (bgStyle === 'black') {
           ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, w, h);
+        } else if (bgStyle === 'white' || type === 'image/jpeg') {
+          ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, w, h);
         }
 
@@ -1239,7 +1455,6 @@ if (root) {
       } else if (tool === 'photo-for-forms') {
         const reqW = Number($('#form-w').value);
         const reqH = Number($('#form-h').value);
-        const maxKB = Number($('#form-kb').value);
 
         const targetRatio = reqW / reqH;
         const curRatio = img.width / img.height;
@@ -1288,7 +1503,8 @@ if (root) {
         targetBytes = Number($('#form-kb')?.value || 0) * 1024;
       }
 
-      if (targetBytes && blob.size > targetBytes) {
+      // PNG ignores canvas quality parameter, so only run quality binary search for lossy formats
+      if (targetBytes && blob.size > targetBytes && type !== 'image/png') {
         let low = 0.05, high = qVal;
         let best = await canvasBlob(c, type, low);
         for (let i = 0; i < 9; i++) {
@@ -1316,7 +1532,11 @@ if (root) {
       }
 
       if (targetBytes) {
-        note = blob.size <= targetBytes ? ' Target reached.' : ' Target not reached; scale down dimensions and try again.';
+        note = blob.size <= targetBytes
+          ? ' Target reached.'
+          : type === 'image/png'
+            ? ' Target not reached; PNG is lossless—switch to JPG or WebP or scale down dimensions.'
+            : ' Target not reached; scale down dimensions and try again.';
       }
 
       const ext = type.split('/')[1].replace('jpeg', 'jpg');
@@ -1339,6 +1559,222 @@ if (root) {
     }
   }
 
+  // Generate folder-sorted Favicon Kit + individual downloads + HTML snippet
+  async function runFaviconGenerator() {
+    const src = files[0];
+    const sizes = getSelectedFaviconSizes();
+    const formats = getSelectedFaviconFormats();
+    if (!formats.length) throw Error('Select at least one output format (PNG, ICO, SVG, JPG, or WebP).');
+    if (!sizes.length && !formats.includes('ico') && !formats.includes('svg')) {
+      throw Error('Select at least one favicon size.');
+    }
+
+    const bg = getFaviconBgValue();
+    const padPct = Number($('#pad')?.value || 0) / 100;
+    const radiusPct = Number($('#radius')?.value || 0);
+    const qVal = Number(quality?.value || 92) / 100;
+    const hasSvg = isSvgFile(src);
+
+    const zipEntries = [];
+    const groupedItems = new Map(); // folder -> [{ fileName, label, blob, sizeLabel }]
+    const addGrouped = (folder, item) => {
+      if (!groupedItems.has(folder)) groupedItems.set(folder, []);
+      groupedItems.get(folder).push(item);
+    };
+
+    const rasterFormats = formats.filter(f => ['png', 'jpg', 'webp'].includes(f));
+    const pngBytesBySize = new Map();
+
+    // Render all selected sizes for requested raster formats
+    for (const size of sizes) {
+      message(`Rendering ${size}×${size} px icons…`);
+      await new Promise(r => setTimeout(r, 0));
+
+      if (rasterFormats.includes('png') || (formats.includes('ico') && size <= 256)) {
+        const cPng = await drawFaviconCanvas(src, size, { bg, padPct, radiusPct, forceOpaqueBg: false });
+        const bPng = await canvasBlob(cPng, 'image/png', 1);
+        const arr = new Uint8Array(await bPng.arrayBuffer());
+        pngBytesBySize.set(size, arr);
+        if (rasterFormats.includes('png')) {
+          const fname = faviconFileName(size, 'png');
+          zipEntries.push({ name: `png/${fname}`, data: arr });
+          addGrouped('png/', { fileName: fname, label: `${size}×${size} PNG`, blob: bPng, preview: true });
+        }
+      }
+
+      if (rasterFormats.includes('webp')) {
+        const cWebp = await drawFaviconCanvas(src, size, { bg, padPct, radiusPct, forceOpaqueBg: false });
+        const bWebp = await canvasBlob(cWebp, 'image/webp', qVal);
+        const arr = new Uint8Array(await bWebp.arrayBuffer());
+        const fname = faviconFileName(size, 'webp');
+        zipEntries.push({ name: `webp/${fname}`, data: arr });
+        addGrouped('webp/', { fileName: fname, label: `${size}×${size} WebP`, blob: bWebp, preview: true });
+      }
+
+      if (rasterFormats.includes('jpg')) {
+        const cJpg = await drawFaviconCanvas(src, size, { bg, padPct, radiusPct, forceOpaqueBg: true });
+        const bJpg = await canvasBlob(cJpg, 'image/jpeg', qVal);
+        const arr = new Uint8Array(await bJpg.arrayBuffer());
+        const fname = faviconFileName(size, 'jpg');
+        zipEntries.push({ name: `jpg/${fname}`, data: arr });
+        addGrouped('jpg/', { fileName: fname, label: `${size}×${size} JPG`, blob: bJpg, preview: true });
+      }
+    }
+
+    // Multi-resolution ICO bundle (16, 32, 48 by default, or selected sizes <= 256)
+    if (formats.includes('ico')) {
+      message('Building multi-size favicon.ico…');
+      const icoSizes = [16, 32, 48].filter(s => sizes.includes(s));
+      const finalIcoSizes = icoSizes.length ? icoSizes : (sizes.filter(s => s <= 256).slice(0, 4).length ? sizes.filter(s => s <= 256).slice(0, 4) : [16, 32, 48]);
+      const frames = [];
+      for (const s of finalIcoSizes) {
+        let data = pngBytesBySize.get(s);
+        if (!data) {
+          const c = await drawFaviconCanvas(src, s, { bg, padPct, radiusPct, forceOpaqueBg: false });
+          const b = await canvasBlob(c, 'image/png', 1);
+          data = new Uint8Array(await b.arrayBuffer());
+        }
+        frames.push({ size: s, data });
+      }
+      const icoBytes = createIco(frames);
+      const icoBlob = new Blob([icoBytes], { type: 'image/x-icon' });
+      zipEntries.push({ name: 'ico/favicon.ico', data: icoBytes });
+      addGrouped('ico/', {
+        fileName: 'favicon.ico',
+        label: `Multi-size ICO (${finalIcoSizes.map(s => `${s}×${s}`).join(', ')})`,
+        blob: icoBlob,
+        preview: false
+      });
+    }
+
+    // Sanitized vector SVG favicon (when SVG source + SVG format selected)
+    if (formats.includes('svg') && hasSvg) {
+      const svgData = await getSvgData(src);
+      const cleanedSvg = prepareSvgForRender(svgData.text, svgData.width, svgData.height, 'xMidYMid meet');
+      const svgBytes = new TextEncoder().encode(cleanedSvg);
+      const svgBlob = new Blob([svgBytes], { type: 'image/svg+xml' });
+      zipEntries.push({ name: 'svg/favicon.svg', data: svgBytes });
+      addGrouped('svg/', { fileName: 'favicon.svg', label: 'Scalable Vector SVG', blob: svgBlob, preview: true });
+    }
+
+    // Add site.webmanifest & HTML snippet to root of ZIP
+    const htmlSnippet = buildFaviconHtml({ sizes, formats, hasSvg });
+    const manifestJson = buildWebManifest({ sizes, hasPng: formats.includes('png'), bgColor: bg });
+    const enc = new TextEncoder();
+    zipEntries.push({ name: 'site.webmanifest', data: enc.encode(manifestJson) });
+    zipEntries.push({ name: 'favicon-html-tags.txt', data: enc.encode(htmlSnippet + '\n') });
+
+    const zipBytes = createZip(zipEntries, { allowFolders: true });
+    const zipBlob = new Blob([zipBytes], { type: 'application/zip' });
+    const zipUrl = URL.createObjectURL(zipBlob);
+    urls.push(zipUrl);
+
+    const folderNames = [...groupedItems.keys()];
+    const totalIcons = [...groupedItems.values()].reduce((sum, arr) => sum + arr.length, 0);
+
+    // 1. Top ZIP download bar
+    const bar = document.createElement('div');
+    bar.className = 'batch-download-bar';
+    const info = document.createElement('div');
+    info.className = 'batch-download-info';
+    const title = document.createElement('strong');
+    title.textContent = `${totalIcons} favicon file${totalIcons === 1 ? '' : 's'} sorted into ${folderNames.length} folder${folderNames.length === 1 ? '' : 's'}`;
+    const sub = document.createElement('span');
+    sub.textContent = `${bytes(zipBlob.size)} ZIP · Includes ${folderNames.join(', ')} + site.webmanifest & HTML tags`;
+    info.append(title, sub);
+
+    const dlZip = document.createElement('a');
+    dlZip.href = zipUrl;
+    dlZip.download = 'oursolver-favicons-kit.zip';
+    dlZip.className = 'button batch-download-btn';
+    dlZip.textContent = 'Download sorted ZIP ↗';
+    bar.append(info, dlZip);
+    results.append(bar);
+
+    // 2. Copyable <head> HTML snippet
+    const snippetBox = document.createElement('div');
+    snippetBox.className = 'result fav-snippet-box';
+    const snippetHead = document.createElement('div');
+    snippetHead.className = 'result-head';
+    const snippetTitle = document.createElement('strong');
+    snippetTitle.textContent = 'HTML <head> tags (ready to paste)';
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'transfer-btn';
+    copyBtn.textContent = 'Copy HTML';
+    copyBtn.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(htmlSnippet);
+        copyBtn.textContent = 'Copied ✓';
+        setTimeout(() => { copyBtn.textContent = 'Copy HTML'; }, 1800);
+      } catch {
+        copyBtn.textContent = 'Select & copy';
+      }
+    };
+    snippetHead.append(snippetTitle, copyBtn);
+    const pre = document.createElement('pre');
+    pre.className = 'code-snippet';
+    pre.textContent = htmlSnippet;
+    snippetBox.append(snippetHead, pre);
+    results.append(snippetBox);
+
+    // 3. Individual folder-grouped download cards
+    for (const [folder, items] of groupedItems.entries()) {
+      const group = document.createElement('div');
+      group.className = 'result fav-folder-group';
+      const head = document.createElement('div');
+      head.className = 'result-head';
+      const hTitle = document.createElement('strong');
+      hTitle.textContent = `Folder: ${folder} (${items.length} file${items.length === 1 ? '' : 's'})`;
+      head.append(hTitle);
+      group.append(head);
+
+      const grid = document.createElement('div');
+      grid.className = 'fav-result-grid';
+      items.forEach(item => {
+        const u = URL.createObjectURL(item.blob);
+        urls.push(u);
+        const card = document.createElement('div');
+        card.className = 'fav-item-card';
+
+        const thumb = document.createElement('div');
+        thumb.className = 'fav-item-thumb';
+        if (item.preview) {
+          const im = document.createElement('img');
+          im.src = u;
+          im.alt = item.label;
+          thumb.append(im);
+        } else {
+          const badge = document.createElement('span');
+          badge.className = 'file-type';
+          badge.textContent = 'ICO';
+          thumb.append(badge);
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'fav-item-meta';
+        const nm = document.createElement('strong');
+        nm.textContent = item.fileName;
+        const dt = document.createElement('span');
+        dt.textContent = `${item.label} · ${bytes(item.blob.size)}`;
+        meta.append(nm, dt);
+
+        const dl = document.createElement('a');
+        dl.href = u;
+        dl.download = item.fileName;
+        dl.className = 'transfer-btn';
+        dl.textContent = 'Download';
+
+        card.append(thumb, meta, dl);
+        grid.append(card);
+      });
+      group.append(grid);
+      results.append(group);
+    }
+
+    return `Done. ${totalIcons} favicon files generated and sorted into ${folderNames.length} folder${folderNames.length === 1 ? '' : 's'}.`;
+  }
+
   root.addEventListener('submit', async e => {
     e.preventDefault();
     if (busy || !files.length) return;
@@ -1352,7 +1788,9 @@ if (root) {
     let doneError = false;
 
     try {
-      if (batch) {
+      if (isFaviconTool) {
+        doneMessage = await runFaviconGenerator();
+      } else if (batch) {
         const queue = [...files];
         let ok = 0;
         let failed = 0;
@@ -1487,6 +1925,7 @@ if (root) {
     } finally {
       busy = false;
       root.querySelectorAll('input,select,#clear,button[type=button]').forEach(el => el.disabled = false);
+      if (isFaviconTool) syncFaviconSvgCheckbox();
       render();
     }
   });

@@ -17,7 +17,7 @@ import {
   resolveSvgDimensions,
   prepareSvgForRender,
   createZip
-} from './core.js?v=20261126';
+} from './core.js?v=20261127';
 
 const $ = s => document.querySelector(s);
 const search = $('#tool-search');
@@ -35,7 +35,7 @@ const search = $('#tool-search');
         io.unobserve(entry.target);
       }
     });
-  }, { rootMargin: '0px 0px -30px 0px', threshold: 0.05 });
+  }, { rootMargin: '0px 0px -24px 0px', threshold: 0.04 });
   targets.forEach((el, idx) => {
     el.style.setProperty('--stagger', `${Math.min(idx % 6, 5) * 45}ms`);
     io.observe(el);
@@ -372,19 +372,86 @@ if (root) {
       const n = Number(cb.value);
       if (Number.isFinite(n) && n >= 8 && n <= 2048) sizes.add(Math.round(n));
     });
-    const customVal = Number($('#fav-custom-size')?.value || 0);
-    if (Number.isFinite(customVal) && customVal >= 8 && customVal <= 2048) {
-      sizes.add(Math.round(customVal));
+    // Also honor any un-added valid number left sitting in the custom input box
+    const pendingVal = Number($('#fav-custom-size')?.value || 0);
+    if (Number.isFinite(pendingVal) && pendingVal >= 8 && pendingVal <= 2048) {
+      sizes.add(Math.round(pendingVal));
     }
     return [...sizes].sort((a, b) => a - b);
   }
 
   function getSelectedFaviconFormats() {
+    const hasSvg = isSvgFile(files[0]);
     const fmts = [];
     document.querySelectorAll('input[name="fav-format"]:checked').forEach(cb => {
-      if (!cb.disabled) fmts.push(cb.value);
+      if (cb.value === 'svg' && !hasSvg) return;
+      fmts.push(cb.value);
     });
     return fmts;
+  }
+
+  function addCustomFaviconSize() {
+    const inputEl = $('#fav-custom-size');
+    const grid = $('#fav-size-grid');
+    if (!inputEl || !grid) return;
+    const raw = inputEl.value.trim();
+    if (!raw) return;
+    const size = Math.round(Number(raw));
+    if (!Number.isFinite(size) || size < 8 || size > 2048) {
+      message('Enter a custom size between 8 and 2048 px.', true);
+      inputEl.focus();
+      return;
+    }
+
+    // If size already exists in grid, check it and pulse-highlight it
+    const existing = grid.querySelector(`input[name="fav-size"][value="${size}"]`);
+    if (existing) {
+      existing.checked = true;
+      const tile = existing.closest('.fav-check');
+      tile?.classList.remove('tile-flash');
+      void tile?.offsetWidth;
+      tile?.classList.add('tile-flash');
+      inputEl.value = '';
+      message(`${size} × ${size} px is selected.`);
+      scheduleLivePreview();
+      return;
+    }
+
+    const label = document.createElement('label');
+    label.className = 'fav-check fav-custom-tile tile-flash';
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.name = 'fav-size';
+    cb.value = String(size);
+    cb.checked = true;
+
+    const text = document.createElement('span');
+    text.className = 'fav-check-text';
+    const strong = document.createElement('strong');
+    strong.textContent = `${size} × ${size}`;
+    const sub = document.createElement('span');
+    sub.textContent = 'Custom size';
+    text.append(strong, sub);
+
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'fav-tile-remove';
+    rm.textContent = '×';
+    rm.title = `Remove custom size ${size}×${size}`;
+    rm.setAttribute('aria-label', `Remove custom size ${size} by ${size}`);
+    rm.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      label.remove();
+      scheduleLivePreview();
+    });
+
+    label.append(cb, text, rm);
+    grid.append(label);
+    inputEl.value = '';
+    message(`Added custom size ${size} × ${size} px.`);
+    scheduleLivePreview();
   }
 
   function syncFaviconSvgCheckbox() {
@@ -1050,6 +1117,14 @@ if (root) {
       e.target.dataset.userTouched = '1';
     });
 
+    $('#fav-add-size')?.addEventListener('click', addCustomFaviconSize);
+    $('#fav-custom-size')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addCustomFaviconSize();
+      }
+    });
+
     const presets = {
       essential: [16, 32, 48, 180, 192, 512],
       browser: [16, 32, 48, 64],
@@ -1560,10 +1635,8 @@ if (root) {
   }
 
   // Generate folder-sorted Favicon Kit + individual downloads + HTML snippet
-  async function runFaviconGenerator() {
+  async function runFaviconGenerator(sizes, formats) {
     const src = files[0];
-    const sizes = getSelectedFaviconSizes();
-    const formats = getSelectedFaviconFormats();
     if (!formats.length) throw Error('Select at least one output format (PNG, ICO, SVG, JPG, or WebP).');
     if (!sizes.length && !formats.includes('ico') && !formats.includes('svg')) {
       throw Error('Select at least one favicon size.');
@@ -1576,7 +1649,7 @@ if (root) {
     const hasSvg = isSvgFile(src);
 
     const zipEntries = [];
-    const groupedItems = new Map(); // folder -> [{ fileName, label, blob, sizeLabel }]
+    const groupedItems = new Map();
     const addGrouped = (folder, item) => {
       if (!groupedItems.has(folder)) groupedItems.set(folder, []);
       groupedItems.get(folder).push(item);
@@ -1778,6 +1851,11 @@ if (root) {
   root.addEventListener('submit', async e => {
     e.preventDefault();
     if (busy || !files.length) return;
+
+    // Capture favicon selections BEFORE disabling form controls
+    const favSizes = isFaviconTool ? getSelectedFaviconSizes() : null;
+    const favFormats = isFaviconTool ? getSelectedFaviconFormats() : null;
+
     busy = true;
     clearResults();
     render();
@@ -1789,7 +1867,7 @@ if (root) {
 
     try {
       if (isFaviconTool) {
-        doneMessage = await runFaviconGenerator();
+        doneMessage = await runFaviconGenerator(favSizes, favFormats);
       } else if (batch) {
         const queue = [...files];
         let ok = 0;

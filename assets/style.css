@@ -1056,3 +1056,278 @@ summary { font-weight: 700; cursor: pointer; }
     transform: none !important;
   }
 }
+
+/* Custom SVG Brand Lockup (Static, Zero Dot Gap) */
+.brand { gap: 10px; }
+.brand-logo-full { height: 36px; width: auto; display: block; }
+.brand-wordmark { display: inline-flex; align-items: baseline; gap: 0; }
+.brand-dot { color: var(--primary); }
+@media (max-width: 600px) { .brand-logo-full { height: 30px; } }
+
+/* Dynamic Multi-Tool Animated Hero Showcase */
+.hero-studio { padding: 18px 20px 16px; overflow: hidden; }
+.studio-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+  background: var(--surface-soft);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.studio-tab {
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 6px;
+  border-radius: 9px;
+  transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+  overflow: hidden;
+}
+.studio-tab:hover { color: var(--ink); }
+.studio-tab.active {
+  background: #ffffff;
+  color: var(--primary);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+.studio-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2.5px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--primary), #38bdf8);
+  transform-origin: left;
+  animation: tabProgress 3.6s linear forwards;
+}
+.hero-studio.is-paused .studio-tab.active::after { animation-play-state: paused; }
+@keyframes tabProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.studio-stage {
+  position: relative;
+  min-height: 196px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #f8fafc 0%, #eef2ff 100%);
+  border: 1px solid var(--primary-border);
+  padding: 18px;
+  overflow: hidden;
+}
+.studio-scene {
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 160px;
+}
+.studio-scene.active {
+  display: flex;
+  animation: sceneEnter 0.45s var(--ease) both;
+}
+@keyframes sceneEnter {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.scene-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.scene-head strong { font-size: 13.5px; color: var(--ink); }
+.scene-pill {
+  font-size: 11px;
+  font-weight: 750;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: white;
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+}
+.scene-pill.emerald {
+  background: var(--emerald-bg);
+  border-color: var(--emerald-border);
+  color: var(--emerald-ink);
+}
+.scene-pill.pdf {
+  background: var(--pdf-soft);
+  border-color: var(--pdf-border);
+  color: var(--pdf);
+}
+
+/* Scene 1: Resize Image Animation */
+.resize-demo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px 0;
+}
+.resize-frame {
+  position: relative;
+  width: 148px;
+  height: 92px;
+  border: 2px dashed var(--primary);
+  border-radius: 10px;
+  background: white;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 20px rgba(79, 70, 229, 0.12);
+  animation: resizeMorph 3.2s var(--ease) infinite;
+}
+@keyframes resizeMorph {
+  0%, 15% { width: 158px; height: 96px; }
+  45%, 80% { width: 114px; height: 70px; }
+  100% { width: 158px; height: 96px; }
+}
+.resize-inner {
+  width: 78%;
+  height: 70%;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #4f46e5 0%, #38bdf8 100%);
+  display: grid;
+  place-items: center;
+  color: white;
+}
+.resize-handle {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: white;
+  border: 2px solid var(--primary);
+}
+.resize-handle.tl { top: -5px; left: -5px; }
+.resize-handle.tr { top: -5px; right: -5px; }
+.resize-handle.bl { bottom: -5px; left: -5px; }
+.resize-handle.br { bottom: -5px; right: -5px; }
+.resize-meta { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+.resize-meta b { color: var(--ink); font-size: 13px; }
+.resize-badge { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: var(--primary); background: white; border: 1px solid var(--primary-border); border-radius: 7px; padding: 4px 8px; }
+
+/* Scene 2: Compress Image Animation */
+.compress-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+}
+.compress-row { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 650; }
+.compress-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  overflow: hidden;
+  position: relative;
+}
+.compress-bar {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4f46e5, #10b981);
+  transform-origin: left;
+  animation: shrinkBar 3.2s var(--ease) infinite;
+}
+@keyframes shrinkBar {
+  0%, 15% { transform: scaleX(0.95); }
+  50%, 82% { transform: scaleX(0.22); }
+  100% { transform: scaleX(0.95); }
+}
+.compress-stats { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.compress-stats strong { color: var(--emerald-ink); }
+
+/* Scene 3: Make Favicons Burst Animation */
+.fav-demo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 2px;
+}
+.fav-source {
+  width: 62px;
+  height: 62px;
+  border-radius: 14px;
+  background: white;
+  border: 1px solid var(--primary-border);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 18px rgba(79, 70, 229, 0.14);
+  flex: none;
+}
+.fav-source img { width: 38px; height: 38px; }
+.fav-arrow-flow { color: var(--primary); font-weight: 800; font-size: 18px; animation: pulseArrow 1.6s ease-in-out infinite; }
+@keyframes pulseArrow { 0%, 100% { opacity: 0.4; transform: translateX(-2px); } 50% { opacity: 1; transform: translateX(3px); } }
+.fav-tiles-demo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; flex: 1; }
+.fav-tile-mini {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 6px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  animation: popTile 0.55s var(--ease) both;
+}
+.fav-tile-mini:nth-child(2) { animation-delay: 0.08s; }
+.fav-tile-mini:nth-child(3) { animation-delay: 0.16s; }
+.fav-tile-mini:nth-child(4) { animation-delay: 0.24s; }
+@keyframes popTile { from { opacity: 0; transform: scale(0.85) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.fav-tile-mini span { font-size: 10.5px; font-weight: 700; color: var(--ink-2); }
+.fav-sq { border-radius: 4px; background: linear-gradient(135deg, #4f46e5, #6366f1); }
+
+/* Scene 4: Merge PDF Animation */
+.pdf-demo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 6px 0;
+}
+.pdf-stack { display: flex; align-items: center; gap: 6px; }
+.pdf-page {
+  width: 44px;
+  height: 58px;
+  border-radius: 7px;
+  background: white;
+  border: 1.5px solid var(--pdf-border);
+  padding: 7px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.08);
+  animation: pdfSlide 3.2s var(--ease) infinite;
+}
+.pdf-page:nth-child(2) { animation-delay: 0.12s; }
+.pdf-page:nth-child(3) { animation-delay: 0.24s; }
+@keyframes pdfSlide {
+  0%, 15% { transform: translateX(0); }
+  50%, 82% { transform: translateX(8px); }
+  100% { transform: translateX(0); }
+}
+.pdf-line { height: 4px; border-radius: 99px; background: #fecdd3; }
+.pdf-line.short { width: 65%; background: #fda4af; }
+.pdf-merged {
+  background: white;
+  border: 1.5px solid var(--pdf);
+  border-radius: 10px;
+  padding: 10px 14px;
+  box-shadow: 0 8px 20px rgba(225, 29, 72, 0.12);
+}
+.pdf-merged strong { display: block; font-size: 13px; color: var(--ink); }
+.pdf-merged span { display: block; font-size: 11.5px; color: var(--pdf); font-weight: 700; margin-top: 2px; }
+
+@media (max-width: 600px) {
+  .studio-tabs { grid-template-columns: repeat(2, 1fr); }
+  .fav-tiles-demo { grid-template-columns: repeat(2, 1fr); }
+  .resize-demo, .pdf-demo { flex-direction: column; }
+}

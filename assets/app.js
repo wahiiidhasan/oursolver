@@ -17,7 +17,7 @@ import {
   resolveSvgDimensions,
   prepareSvgForRender,
   createZip
-} from './core.js?v=20261127';
+} from './core.js?v=20261128';
 
 const $ = s => document.querySelector(s);
 const search = $('#tool-search');
@@ -2027,3 +2027,52 @@ if (root) {
     }
   });
 }
+
+// Dynamic Multi-Tool Hero Showcase auto-cycler (Resize -> Compress -> Favicons -> Merge PDF)
+(() => {
+  const studio = document.querySelector('.hero-studio');
+  if (!studio) return;
+  const tabs = [...studio.querySelectorAll('.studio-tab')];
+  const scenes = [...studio.querySelectorAll('.studio-scene')];
+  if (!tabs.length || tabs.length !== scenes.length) return;
+
+  let idx = 0;
+  let paused = false;
+  let timer = null;
+
+  function show(nextIdx) {
+    idx = (nextIdx + tabs.length) % tabs.length;
+    tabs.forEach((t, i) => {
+      const on = i === idx;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    scenes.forEach((s, i) => s.classList.toggle('active', i === idx));
+  }
+
+  function start() {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    clearInterval(timer);
+    timer = setInterval(() => {
+      if (!paused) show(idx + 1);
+    }, 3600);
+  }
+
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => {
+      show(i);
+      start();
+    });
+  });
+
+  studio.addEventListener('mouseenter', () => {
+    paused = true;
+    studio.classList.add('is-paused');
+  });
+  studio.addEventListener('mouseleave', () => {
+    paused = false;
+    studio.classList.remove('is-paused');
+  });
+
+  start();
+})();

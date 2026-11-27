@@ -1,1 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#183d35"/><path d="M17 34l10 10 21-25" fill="none" stroke="#faf9f5" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="47" cy="46" r="5" fill="#ed7959"/></svg>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 272.96 294.62">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #1d2056;
+      }
+
+      .cls-2 {
+        fill: #8a90ff;
+      }
+
+      .cls-3 {
+        fill: url(#linear-gradient);
+      }
+    </style>
+    <linearGradient id="linear-gradient" x1="57.12" y1="233.43" x2="244.65" y2="45.9" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#cce0f4"/>
+      <stop offset=".03" stop-color="#c1d6f3"/>
+      <stop offset=".16" stop-color="#8eabef"/>
+      <stop offset=".29" stop-color="#6588ec"/>
+      <stop offset=".41" stop-color="#486fea"/>
+      <stop offset=".51" stop-color="#3760e9"/>
+      <stop offset=".58" stop-color="#315be9"/>
+      <stop offset=".87" stop-color="#3c54e8"/>
+      <stop offset=".99" stop-color="#4b48e5"/>
+    </linearGradient>
+  </defs>
+  <g id="Layer_1-2" data-name="Layer 1">
+    <g>
+      <path class="cls-1" d="M29.47,41.51c9.14-.07,18.04-.12,27.19-.02.6,60.68.94,121.94.88,182.96.09,14.93,16.59,27.4,30.52,27.43l128.15.3-.22,12.11c-1.64,15.58-14.26,29.81-30.95,29.87l-149.26.45C14.78,294.68-.01,279.43,0,258.71L.11,75.76c.01-17.47,11.87-34.26,29.36-34.25Z"/>
+      <path class="cls-2" d="M198.14.3l-3.79,61.27c-.4,8.82,6.9,16.05,15.71,15.58l62.45-3.37L198.14.3Z"/>
+      <path class="cls-3" d="M272.9,89.56l-.38-15.79-58.09.22c-9.8,0-16.31-9.08-16.26-18.37l.47-54.45c-.11-1.59-2.32-1.11-4.48-1.1l-108.56.56c-1.07,0-2.12.09-3.15.23-14.52,1.72-25.78,14.06-25.78,29.04v11.59c.6,60.68.94,121.94.88,182.96.09,14.93,16.59,27.4,30.52,27.43l128.15.3,26.28-.07c1.43,0,2.95-.17,4.41-.5,14.79-2.53,26.06-15.41,26.06-30.93v-16.89c0-.89-.05-1.76-.12-2.63l.12-95.51"/>
+    </g>
+  </g>
+</svg>

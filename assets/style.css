@@ -1059,10 +1059,10 @@ summary { font-weight: 700; cursor: pointer; }
 
 /* Custom SVG Brand Lockup (Static, Zero Dot Gap) */
 .brand { gap: 10px; }
-.brand-logo-full { height: 36px; width: auto; display: block; }
+.brand img.brand-logo-full { height: 42px; width: auto; display: block; }
 .brand-wordmark { display: inline-flex; align-items: baseline; gap: 0; }
 .brand-dot { color: var(--primary); }
-@media (max-width: 600px) { .brand-logo-full { height: 30px; } }
+@media (max-width: 600px) { .brand img.brand-logo-full { height: 34px; width: auto; } }
 
 /* Dynamic Multi-Tool Animated Hero Showcase */
 .hero-studio { padding: 18px 20px 16px; overflow: hidden; }
